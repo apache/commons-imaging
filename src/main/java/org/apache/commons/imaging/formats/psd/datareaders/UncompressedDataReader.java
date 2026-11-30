@@ -17,6 +17,7 @@
 package org.apache.commons.imaging.formats.psd.datareaders;
 
 import java.awt.image.BufferedImage;
+import java.io.EOFException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteOrder;
@@ -63,7 +64,9 @@ public class UncompressedDataReader implements DataReader {
                 for (int y = 0; y < height; y++) {
                     for (int x = 0; x < width; x++) {
                         final int b = bbis.readBits(depth);
-
+                        if (b < 0) {
+                            throw new EOFException("PSD: Missing Image Data");
+                        }
                         data[channel][y][x] = (byte) b;
                     }
                 }
