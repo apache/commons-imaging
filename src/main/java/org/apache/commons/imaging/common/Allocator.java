@@ -211,6 +211,19 @@ public final class Allocator {
     }
 
     /**
+     * Gets the allocation limit in bytes.
+     * <p>
+     * The default limit is {@code #DEFAULT}, override with the system property "org.apache.commons.imaging.common.Allocator".
+     * </p>
+     *
+     * @return The allocation limit in bytes.
+     * @since 1.0.0-alpha7
+     */
+    public static int getLimit() {
+        return LIMIT;
+    }
+
+    /**
      * Allocates a int array of the requested size.
      *
      * @param request The requested size.

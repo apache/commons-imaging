@@ -17,6 +17,7 @@
 
 package org.apache.commons.imaging.common;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import org.junit.jupiter.api.Test;
@@ -33,5 +34,10 @@ class AllocatorTest {
     @Test
     void testArrayOverflowIsRejected() {
         assertThrows(AllocationRequestException.class, () -> Allocator.array(107374183, Object[]::new, 40));
+    }
+
+    @Test
+    void testGetLimit() {
+        assertEquals(Integer.getInteger(Allocator.class.getCanonicalName(), 1_073_741_824), Allocator.getLimit());
     }
 }
