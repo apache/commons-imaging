@@ -32,8 +32,11 @@ import org.apache.commons.imaging.ImageFormats;
 import org.apache.commons.imaging.ImageInfo;
 import org.apache.commons.imaging.ImagingException;
 import org.apache.commons.imaging.bytesource.ByteSource;
+import org.apache.commons.imaging.common.AllocationRequestException;
 import org.apache.commons.imaging.common.ImageMetadata;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 public class RgbeParserTest {
 
@@ -89,6 +92,21 @@ public class RgbeParserTest {
         final String header = "#?RADIANCE\n\nINVALID_RESOLUTION\n";
         final byte[] bytes = header.getBytes(StandardCharsets.US_ASCII);
         assertThrows(ImagingException.class, () -> parser.getImageSize(ByteSource.array(bytes), new RgbeImagingParameters()));
+    }
+
+    /**
+     * Tests that the size of the float pixel buffer is checked in bytes and without int overflow.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {
+            // 3 float arrays of 100,000,000 pixels: 1.2 GB, above the default 1 GiB limit
+            "-Y 100000000 +X 1",
+            // 2 * 1073741824 overflows int
+            "-Y 1073741824 +X 2" })
+    void testPixelBufferExceedsAllocationLimit(final String resolution) {
+        final RgbeImageParser parser = new RgbeImageParser();
+        final byte[] bytes = ("#?RADIANCE\n\n" + resolution + "\n").getBytes(StandardCharsets.US_ASCII);
+        assertThrows(AllocationRequestException.class, () -> parser.getBufferedImage(ByteSource.array(bytes), new RgbeImagingParameters()));
     }
 
     @Test
