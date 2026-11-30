@@ -534,14 +534,8 @@ public class XpmImageParser extends AbstractImageParser<XpmImagingParameters> {
                 palette[paletteEntry.index] = paletteEntry.getBestArgb();
             }
             colorModel = new IndexColorModel(8, xpmHeader.palette.size(), palette, 0, true, -1, DataBuffer.TYPE_BYTE);
-            // Check allocation
-            final int bands = 1;
-            final int scanlineStride = xpmHeader.width * bands;
-            final int pixelStride = bands;
-            final int size = scanlineStride * (xpmHeader.height - 1) + // first (h - 1) scans
-                    pixelStride * xpmHeader.width; // last scan
-            Allocator.check(Byte.SIZE, size);
-            raster = Raster.createInterleavedRaster(DataBuffer.TYPE_BYTE, xpmHeader.width, xpmHeader.height, bands, null);
+            Allocator.check((long) xpmHeader.width * xpmHeader.height, Byte.BYTES);
+            raster = Raster.createInterleavedRaster(DataBuffer.TYPE_BYTE, xpmHeader.width, xpmHeader.height, 1, null);
             bpp = 8;
         } else if (xpmHeader.palette.size() <= 1 << 16) {
             final int[] palette = Allocator.intArray(xpmHeader.palette.size());
@@ -550,18 +544,12 @@ public class XpmImageParser extends AbstractImageParser<XpmImagingParameters> {
                 palette[paletteEntry.index] = paletteEntry.getBestArgb();
             }
             colorModel = new IndexColorModel(16, xpmHeader.palette.size(), palette, 0, true, -1, DataBuffer.TYPE_USHORT);
-            // Check allocation
-            final int bands = 1;
-            final int scanlineStride = xpmHeader.width * bands;
-            final int pixelStride = bands;
-            final int size = scanlineStride * (xpmHeader.height - 1) + // first (h - 1) scans
-                    pixelStride * xpmHeader.width; // last scan
-            Allocator.check(Short.SIZE, size);
-            raster = Raster.createInterleavedRaster(DataBuffer.TYPE_USHORT, xpmHeader.width, xpmHeader.height, bands, null);
+            Allocator.check((long) xpmHeader.width * xpmHeader.height, Short.BYTES);
+            raster = Raster.createInterleavedRaster(DataBuffer.TYPE_USHORT, xpmHeader.width, xpmHeader.height, 1, null);
             bpp = 16;
         } else {
             colorModel = new DirectColorModel(32, 0x00ff0000, 0x0000ff00, 0x000000ff, 0xff000000);
-            Allocator.check(Integer.SIZE, xpmHeader.width * xpmHeader.height);
+            Allocator.check((long) xpmHeader.width * xpmHeader.height, Integer.BYTES);
             raster = Raster.createPackedRaster(DataBuffer.TYPE_INT, xpmHeader.width, xpmHeader.height,
                     new int[] { 0x00ff0000, 0x0000ff00, 0x000000ff, 0xff000000 }, null);
             bpp = 32;
