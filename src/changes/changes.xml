@@ -53,7 +53,7 @@ The <action> type attribute can be add,update,fix,remove.
       <action type="fix" dev="ggregory" due-to="alhuda, Gary Gregory">Fix int overflow in PCX image buffer sizing, now throws AllocationRequestException (#552).</action>
       <action type="fix" dev="ggregory" due-to="alhuda, Gary Gregory">Fix int overflow in Allocator.array/arrayList size checks (#551).</action>
       <action type="fix" dev="ggregory" due-to="Gary Gregory">Add messages when throwing NullPointerException.</action>
-      <action issue="IMAGING-397" type="fix" dev="pkarwasz" due-to="Piotr P. Karwasz, Gary Gregory">Fail on truncated uncompressed PSD image data instead of padding the image.</action>
+      <action issue="IMAGING-397" type="fix" dev="pkarwasz" due-to="Piotr P. Karwasz, Gary Gregory">Fail on truncated uncompressed PSD image data instead of padding the image (#580).</action>
       <!-- ADD -->
       <action type="fix" dev="ggregory" due-to="Sean R, Gary Gregory">Add unit tests (#553).</action>
       <!-- UPDATE -->
