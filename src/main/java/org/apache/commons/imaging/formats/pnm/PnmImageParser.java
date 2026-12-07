@@ -94,7 +94,25 @@ public class PnmImageParser extends AbstractImageParser<PnmImagingParameters> {
     }
 
     private int checkNextTokensAsInt(final StringTokenizer tokenizer, final String type) throws ImagingException {
-        return Integer.parseInt(checkNextTokens(tokenizer, type));
+        try {
+            return Integer.parseInt(checkNextTokens(tokenizer, type));
+        } catch (final NumberFormatException e) {
+            throw new ImagingException("Invalid PAM header " + type + " value", e);
+        }
+    }
+
+    private static int parseHeaderInt(final String value, final String name) throws ImagingException {
+        try {
+            return Integer.parseInt(value);
+        } catch (final NumberFormatException e) {
+            throw new ImagingException("Invalid " + name + " specified.", e);
+        }
+    }
+
+    private static void checkDimensions(final int width, final int height) throws ImagingException {
+        if (width <= 0 || height <= 0) {
+            throw new ImagingException("Invalid PNM dimensions: " + width + "x" + height);
+        }
     }
 
     @Override
@@ -230,25 +248,27 @@ public class PnmImageParser extends AbstractImageParser<PnmImagingParameters> {
                 throw new ImagingException("Invalid height specified.", e);
             }
 
+            checkDimensions(width, height);
+
             switch (identifier2) {
             case PnmConstants.PBM_TEXT_CODE:
                 return new PbmFileInfo(width, height, false);
             case PnmConstants.PBM_RAW_CODE:
                 return new PbmFileInfo(width, height, true);
             case PnmConstants.PGM_TEXT_CODE: {
-                final int maxgray = Integer.parseInt(wsReader.readtoWhiteSpace());
+                final int maxgray = parseHeaderInt(wsReader.readtoWhiteSpace(), "maxgray");
                 return new PgmFileInfo(width, height, false, maxgray);
             }
             case PnmConstants.PGM_RAW_CODE: {
-                final int maxgray = Integer.parseInt(wsReader.readtoWhiteSpace());
+                final int maxgray = parseHeaderInt(wsReader.readtoWhiteSpace(), "maxgray");
                 return new PgmFileInfo(width, height, true, maxgray);
             }
             case PnmConstants.PPM_TEXT_CODE: {
-                final int max = Integer.parseInt(wsReader.readtoWhiteSpace());
+                final int max = parseHeaderInt(wsReader.readtoWhiteSpace(), "max");
                 return new PpmFileInfo(width, height, false, max);
             }
             case PnmConstants.PPM_RAW_CODE: {
-                final int max = Integer.parseInt(wsReader.readtoWhiteSpace());
+                final int max = parseHeaderInt(wsReader.readtoWhiteSpace(), "max");
                 return new PpmFileInfo(width, height, true, max);
             }
             default:
@@ -299,6 +319,7 @@ public class PnmImageParser extends AbstractImageParser<PnmImagingParameters> {
             }
             checkFound(width, TOKEN_WIDTH);
             checkFound(height, TOKEN_HEIGHT);
+            checkDimensions(width, height);
             checkFound(depth, TOKEN_DEPTH);
             checkFound(maxVal, TOKEN_MAXVAL);
             check(tupleType.length() > 0, TOKEN_TUPLTYPE);
