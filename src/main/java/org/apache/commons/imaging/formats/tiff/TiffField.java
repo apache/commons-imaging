@@ -329,6 +329,9 @@ public class TiffField {
             throw new ImagingException("Missing value: " + getTagInfo().getDescription());
         }
 
+        if (!(o instanceof Number)) {
+            throw new ImagingException("Value is not a number: " + getTagInfo().getDescription());
+        }
         return ((Number) o).intValue();
     }
 
