@@ -200,4 +200,26 @@ class GifReadTest extends AbstractGifTest {
         final GifImageParser parser = new GifImageParser();
         assertThrows(ImagingException.class, () -> parser.getBufferedImage(ByteSource.file(file), new GifImagingParameters()));
     }
+
+    @Test
+    public void testZeroSizedImageDescriptor() {
+        // Image descriptor with width 0 and height 1.
+        final byte[] data = hex("47494638396101000100800000000000ffffff2c00000000000001000002024401003b");
+        assertThrows(ImagingException.class, () -> Imaging.getBufferedImage(data));
+    }
+
+    @Test
+    public void testImageDescriptorSizeOverflow() {
+        // Image descriptor 65535x65535: width * height overflows int.
+        final byte[] data = hex("47494638396101000100800000000000ffffff2c0000000000ffffff2c01000100000202440100003b");
+        assertThrows(ImagingException.class, () -> Imaging.getBufferedImage(data));
+    }
+
+    private static byte[] hex(final String s) {
+        final byte[] b = new byte[s.length() / 2];
+        for (int i = 0; i < b.length; i++) {
+            b[i] = (byte) Integer.parseInt(s.substring(2 * i, 2 * i + 2), 16);
+        }
+        return b;
+    }
 }

@@ -253,6 +253,9 @@ public class GifImageParser extends AbstractImageParser<GifImagingParameters> im
 
         final int width = id.imageWidth;
         final int height = id.imageHeight;
+        if (width <= 0 || height <= 0) {
+            throw new ImagingException("GIF: invalid image dimensions: " + width + "x" + height);
+        }
 
         boolean hasAlpha = false;
         if (gce != null && gce.transparency) {
@@ -796,7 +799,11 @@ public class GifImageParser extends AbstractImageParser<GifImagingParameters> im
             final byte[] bytes = block.appendSubBlocks();
             final InputStream bais = new ByteArrayInputStream(bytes);
 
-            final int size = imageWidth * imageHeight;
+            final long longSize = (long) imageWidth * imageHeight;
+            if (longSize > Integer.MAX_VALUE) {
+                throw new ImagingException("GIF: image too large: " + imageWidth + "x" + imageHeight);
+            }
+            final int size = (int) longSize;
             final MyLzwDecompressor myLzwDecompressor = new MyLzwDecompressor(lzwMinimumCodeSize, ByteOrder.LITTLE_ENDIAN, false);
             imageData = myLzwDecompressor.decompress(bais, size);
         } else {
