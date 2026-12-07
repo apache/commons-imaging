@@ -136,6 +136,9 @@ public final class ImageBuilder {
         if (height <= 0) {
             throw new RasterFormatException("zero or negative height value");
         }
+        if ((long) width * height > Integer.MAX_VALUE) {
+            throw new RasterFormatException("image too large: " + width + " x " + height);
+        }
     }
 
     /**

@@ -347,6 +347,9 @@ public class TiffReader extends BinaryFileParser {
             if (directoryOffset >= byteSource.size()) {
                 return true;
             }
+            if (directoryOffset < 0) {
+                throw new ImagingException("Invalid TIFF directory offset: " + directoryOffset);
+            }
 
             BinaryFunctions.skipBytes(is, directoryOffset);
 
