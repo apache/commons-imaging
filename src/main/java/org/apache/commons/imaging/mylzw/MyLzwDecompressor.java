@@ -147,6 +147,9 @@ public final class MyLzwDecompressor {
     public byte[] decompress(final InputStream is, final int expectedLength) throws IOException {
         int code;
         int oldCode = -1;
+        if (expectedLength < 0) {
+            throw new IOException("LZW: invalid expected length: " + expectedLength);
+        }
         try (MyBitInputStream mbis = new MyBitInputStream(is, byteOrder, tiffLZWMode);
                 ByteArrayOutputStream baos = new ByteArrayOutputStream(Allocator.checkByteArray(expectedLength))) {
 

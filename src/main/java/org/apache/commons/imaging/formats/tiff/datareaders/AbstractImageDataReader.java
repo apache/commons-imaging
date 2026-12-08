@@ -217,8 +217,11 @@ public abstract class AbstractImageDataReader {
      * @param nSamplesPerPixel The number of samples per pixel.
      * @param p The data block.
      */
-    protected void applyPredictorToBlock(final int width, final int height, final int nSamplesPerPixel, final byte[] p) {
+    protected void applyPredictorToBlock(final int width, final int height, final int nSamplesPerPixel, final byte[] p) throws ImagingException {
         final int k = width * nSamplesPerPixel;
+        if (k < 0 || height < 0 || (long) k * height > p.length) {
+            throw new ImagingException("TIFF: predictor block is larger than the decoded data");
+        }
         for (int i = 0; i < height; i++) {
             final int j0 = i * k + nSamplesPerPixel;
             final int j1 = (i + 1) * k;
