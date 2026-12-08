@@ -40,8 +40,11 @@ abstract class AbstractPixelParser {
         is = new ByteArrayInputStream(imageData);
     }
 
-    int getColorTableRgb(final int index) {
+    int getColorTableRgb(final int index) throws ImagingException {
         final int actual = index * 4;
+        if (colorTable == null || index < 0 || actual + 3 >= colorTable.length) {
+            throw new ImagingException("BMP: color table index out of range: " + index);
+        }
         final int blue = 0xff & colorTable[actual + 0];
         final int green = 0xff & colorTable[actual + 1];
         final int red = 0xff & colorTable[actual + 2];
