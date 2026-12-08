@@ -550,6 +550,9 @@ public class TiffReader extends BinaryFileParser {
             throw new ImagingException("Unknown TIFF Version: " + tiffVersion);
         }
 
+        if (offsetToFirstIFD < 8) {
+            throw new ImagingException("Not a Valid TIFF File: invalid offset to first IFD: " + offsetToFirstIFD);
+        }
         BinaryFunctions.skipBytes(is, offsetToFirstIFD - 8, "Not a Valid TIFF File: couldn't find IFDs");
 
         return new TiffHeader(byteOrder, tiffVersion, offsetToFirstIFD, bigTiff);
