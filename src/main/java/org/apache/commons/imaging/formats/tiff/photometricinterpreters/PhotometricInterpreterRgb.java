@@ -41,6 +41,9 @@ public class PhotometricInterpreterRgb extends AbstractPhotometricInterpreter {
 
     @Override
     public void interpretPixel(final ImageBuilder imageBuilder, final int[] samples, final int x, final int y) throws ImagingException, IOException {
+        if (samples.length < 3) {
+            throw new ImagingException("RGB photometric interpretation requires at least 3 samples per pixel, got " + samples.length);
+        }
         final int red = samples[0];
         final int green = samples[1];
         final int blue = samples[2];
