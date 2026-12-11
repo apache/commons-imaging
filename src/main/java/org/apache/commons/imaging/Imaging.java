@@ -333,7 +333,11 @@ public final class Imaging {
             return null;
         }
 
-        return ICC_Profile.getInstance(bytes);
+        try {
+            return ICC_Profile.getInstance(bytes);
+        } catch (final IllegalArgumentException iae) {
+            throw new ImagingException("The image data does not correspond to a valid ICC Profile", iae);
+        }
     }
 
     /**
