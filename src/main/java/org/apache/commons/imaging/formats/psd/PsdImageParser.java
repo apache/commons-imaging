@@ -32,6 +32,7 @@ import org.apache.commons.imaging.ImageFormats;
 import org.apache.commons.imaging.ImageInfo;
 import org.apache.commons.imaging.ImagingException;
 import org.apache.commons.imaging.bytesource.ByteSource;
+import org.apache.commons.imaging.common.Allocator;
 import org.apache.commons.imaging.common.BinaryFunctions;
 import org.apache.commons.imaging.common.ImageMetadata;
 import org.apache.commons.imaging.common.XmpEmbeddable;
@@ -159,6 +160,7 @@ public class PsdImageParser extends AbstractImageParser<PsdImagingParameters> im
         // transfer_type = DataBuffer.TYPE_BYTE;
 
         final boolean hasAlpha = false;
+        Allocator.check((long) width * height, Integer.BYTES);
         final BufferedImage result = getBufferedImageFactory(params).getColorBufferedImage(width, height, hasAlpha);
 
         final AbstractDataParser dataParser;

@@ -350,6 +350,10 @@ public class PcxImageParser extends AbstractImageParser<PcxImagingParameters> {
         if (pcxHeader.bitsPerPixel == 1 && 2 <= pcxHeader.nPlanes && pcxHeader.nPlanes <= 4) {
             final IndexColorModel colorModel = new IndexColorModel(pcxHeader.nPlanes, 1 << pcxHeader.nPlanes, pcxHeader.colormap, 0, false, -1,
                     DataBuffer.TYPE_BYTE);
+            // TYPE_BYTE_BINARY packs 4 colors into 2 bits per pixel and 8 or 16 colors into 4 bits, padding each row separately.
+            final int bitsPerPixel = pcxHeader.nPlanes == 2 ? 2 : 4;
+            final int bytesPerImageRow = (xSize * bitsPerPixel + 7) / 8;
+            Allocator.check((long) bytesPerImageRow * ySize, Byte.BYTES);
             final BufferedImage image = new BufferedImage(xSize, ySize, BufferedImage.TYPE_BYTE_BINARY, colorModel);
             final byte[] unpacked = Allocator.byteArray(xSize);
             for (int y = 0; y < ySize; y++) {
