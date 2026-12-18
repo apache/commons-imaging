@@ -43,8 +43,10 @@ import org.apache.commons.imaging.ImagingException;
 import org.apache.commons.imaging.bytesource.ByteSource;
 import org.apache.commons.imaging.common.Allocator;
 import org.apache.commons.imaging.common.BinaryFunctions;
+import org.apache.commons.imaging.common.BufferedImageFactory;
 import org.apache.commons.imaging.common.GenericImageMetadata;
 import org.apache.commons.imaging.common.ImageMetadata;
+import org.apache.commons.imaging.common.SimpleBufferedImageFactory;
 import org.apache.commons.imaging.common.XmpEmbeddable;
 import org.apache.commons.imaging.common.XmpImagingParameters;
 import org.apache.commons.imaging.formats.png.chunks.AbstractPngTextChunk;
@@ -275,11 +277,15 @@ public class PngImageParser extends AbstractImageParser<PngImagingParameters> im
 
             final boolean hasAlpha = pngColorType.hasAlpha() || abstractTransparencyFilter != null;
 
+            final BufferedImageFactory factory = getBufferedImageFactory(params);
+            // Only the default factory is known to store opaque grayscale samples in a byte raster.
+            final boolean byteGray = pngColorType.isGreyscale() && !hasAlpha && factory.getClass() == SimpleBufferedImageFactory.class;
+            Allocator.check((long) width * height, byteGray ? Byte.BYTES : Integer.BYTES);
             BufferedImage result;
             if (pngColorType.isGreyscale()) {
-                result = getBufferedImageFactory(params).getGrayscaleBufferedImage(width, height, hasAlpha);
+                result = factory.getGrayscaleBufferedImage(width, height, hasAlpha);
             } else {
-                result = getBufferedImageFactory(params).getColorBufferedImage(width, height, hasAlpha);
+                result = factory.getColorBufferedImage(width, height, hasAlpha);
             }
 
             final ByteArrayInputStream bais = new ByteArrayInputStream(compressed);
