@@ -17,7 +17,11 @@
 package org.apache.commons.imaging.formats.png.chunks;
 
 import java.io.ByteArrayInputStream;
+import java.io.EOFException;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.SequenceInputStream;
+import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.logging.Level;
@@ -27,6 +31,7 @@ import java.util.zip.InflaterInputStream;
 import org.apache.commons.imaging.ImagingException;
 import org.apache.commons.imaging.common.Allocator;
 import org.apache.commons.imaging.common.BinaryFunctions;
+import org.apache.commons.imaging.common.ByteConversions;
 import org.apache.commons.io.IOUtils;
 
 /**
@@ -41,6 +46,35 @@ public final class PngChunkIccp extends PngChunk {
      * Logger.
      */
     private static final Logger LOGGER = Logger.getLogger(PngChunkIccp.class.getName());
+
+    /**
+     * Size of the ICC profile header and tag count: the smallest valid ICC profile.
+     */
+    private static final int ICC_PROFILE_MIN_SIZE = 132;
+
+    /**
+     * Inflates an ICC profile, reading exactly the profile size declared in its header.
+     *
+     * @param compressedProfile the deflated profile.
+     * @return the profile, of the size declared in its header.
+     * @throws ImagingException if the declared size is smaller than an ICC profile header, or the profile data is shorter than its declared size.
+     * @throws IOException      if the profile data cannot be inflated.
+     */
+    private static byte[] inflateProfile(final byte[] compressedProfile) throws ImagingException, IOException {
+        try (InputStream in = new InflaterInputStream(new ByteArrayInputStream(compressedProfile))) {
+            // The first 4 bytes of an ICC profile give the size of the whole profile.
+            final byte[] header = IOUtils.toByteArray(in, ICC_PROFILE_MIN_SIZE);
+            final int profileSize = ByteConversions.toInt(header, ByteOrder.BIG_ENDIAN);
+            if (profileSize < ICC_PROFILE_MIN_SIZE) {
+                throw new ImagingException("PngChunkIccp: Invalid ICC profile size: " + profileSize);
+            }
+            Allocator.checkByteArray(profileSize);
+            // Reads incrementally, so memory use follows the data actually inflated rather than the declared size.
+            return IOUtils.toByteArray(new SequenceInputStream(new ByteArrayInputStream(header), in), profileSize, IOUtils.DEFAULT_BUFFER_SIZE);
+        } catch (final EOFException e) {
+            throw new ImagingException("PngChunkIccp: ICC profile is shorter than its declared size", e);
+        }
+    }
 
     /**
      * ICC profile name.
@@ -93,7 +127,7 @@ public final class PngChunkIccp extends PngChunk {
             LOGGER.finest("bytes.length: " + bytes.length);
         }
 
-        uncompressedProfile = IOUtils.toByteArray(new InflaterInputStream(new ByteArrayInputStream(compressedProfile)));
+        uncompressedProfile = inflateProfile(compressedProfile);
 
         if (LOGGER.isLoggable(Level.FINEST)) {
             LOGGER.finest("UncompressedProfile: " + bytes.length);

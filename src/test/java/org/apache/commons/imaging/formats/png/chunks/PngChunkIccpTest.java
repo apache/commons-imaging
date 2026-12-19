@@ -17,19 +17,21 @@
 package org.apache.commons.imaging.formats.png.chunks;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.awt.color.ColorSpace;
+import java.awt.color.ICC_Profile;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.stream.IntStream;
-import java.util.zip.Deflater;
+import java.util.Arrays;
 import java.util.zip.DeflaterOutputStream;
 
 import org.apache.commons.imaging.ImagingConstants;
 import org.apache.commons.imaging.ImagingException;
+import org.apache.commons.imaging.common.AllocationRequestException;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -39,6 +41,32 @@ class PngChunkIccpTest {
 
     private static final int chunkType = 1766015824;
 
+    /**
+     * Builds the data of an iCCP chunk: a profile name, a null separator, the compression method and the deflated profile.
+     */
+    private static byte[] chunkData(final byte[] profile) throws IOException {
+        final ByteArrayOutputStream data = new ByteArrayOutputStream();
+        data.write("my-profile-01".getBytes(StandardCharsets.ISO_8859_1));
+        data.write(0); // null separator
+        data.write(0); // 0=deflate compression method
+        try (DeflaterOutputStream deflater = new DeflaterOutputStream(data)) {
+            deflater.write(profile);
+        }
+        return data.toByteArray();
+    }
+
+    /**
+     * Builds dummy profile data of the given length, whose first 4 bytes declare the given size.
+     */
+    private static byte[] profile(final int declaredSize, final int length) {
+        final byte[] profile = new byte[length];
+        for (int i = 4; i < length; i++) {
+            profile[i] = (byte) i;
+        }
+        ByteBuffer.wrap(profile).putInt(declaredSize);
+        return profile;
+    }
+
     @Test
     void testErrorOnNoProfileName() {
         final byte[] data = ImagingConstants.EMPTY_BYTE_ARRAY;
@@ -47,37 +75,53 @@ class PngChunkIccpTest {
 
     @Test
     void testParsingIccpChunk() throws ImagingException, IOException {
-        final List<Byte> bytes = new ArrayList<>();
-        final String profileName = "my-profile-01";
-        for (final byte b : profileName.getBytes(StandardCharsets.ISO_8859_1)) {
-            bytes.add(b);
-        }
-        bytes.add((byte) 0); // null
-        bytes.add((byte) 0); // 0=deflate compression method
+        final byte[] profile = profile(200, 200);
+        final byte[] data = chunkData(profile);
+        final PngChunkIccp chunk = new PngChunkIccp(data.length, chunkType, 0, data);
+        assertArrayEquals(profile, chunk.getUncompressedProfile());
+    }
 
-        // generate some 100 bytes of dummy data
-        final byte[] uncompressedData = new byte[100];
-        IntStream.range(0, 100).forEach(i -> {
-            uncompressedData[i] = (byte) (i + 1); // dummy data
-        });
-        try (ByteArrayOutputStream baos = new ByteArrayOutputStream(100)) {
-            // compress the dummy data with deflate
-            final Deflater def = new Deflater();
-            try (DeflaterOutputStream ios = new DeflaterOutputStream(baos, def)) {
-                ios.write(uncompressedData);
-            }
-            baos.flush();
-            final byte[] compressedData = baos.toByteArray();
-            final byte[] data = new byte[bytes.size() + compressedData.length];
-            // gather everything, except for the compressed data
-            for (int i = 0; i < bytes.size(); ++i) {
-                data[i] = bytes.get(i).byteValue();
-            }
-            // gather the compressed data
-            IntStream.range(0, compressedData.length).forEach(i -> data[bytes.size() + i] = compressedData[i]);
-            // create the chunk
-            final PngChunkIccp chunk = new PngChunkIccp(data.length, chunkType, 0, data);
-            assertArrayEquals(uncompressedData, chunk.getUncompressedProfile());
-        }
+    /**
+     * Tests that only the declared profile size is inflated, even if the compressed data continues.
+     */
+    @Test
+    void testProfileLongerThanDeclared() throws ImagingException, IOException {
+        final byte[] profile = profile(200, 10_000_000);
+        final byte[] data = chunkData(profile);
+        final PngChunkIccp chunk = new PngChunkIccp(data.length, chunkType, 0, data);
+        assertArrayEquals(Arrays.copyOf(profile, 200), chunk.getUncompressedProfile());
+    }
+
+    @Test
+    void testProfileShorterThanDeclared() throws IOException {
+        final byte[] data = chunkData(profile(1_000_000, 200));
+        assertThrows(ImagingException.class, () -> new PngChunkIccp(data.length, chunkType, 0, data));
+    }
+
+    @Test
+    void testProfileShorterThanHeader() throws IOException {
+        final byte[] data = chunkData(profile(100, 100));
+        assertThrows(ImagingException.class, () -> new PngChunkIccp(data.length, chunkType, 0, data));
+    }
+
+    @Test
+    void testProfileSizeExceedsAllocationLimit() throws IOException {
+        final byte[] data = chunkData(profile(Integer.MAX_VALUE, 200));
+        assertThrows(AllocationRequestException.class, () -> new PngChunkIccp(data.length, chunkType, 0, data));
+    }
+
+    @Test
+    void testProfileSizeSmallerThanHeader() throws IOException {
+        final byte[] data = chunkData(profile(100, 200));
+        assertThrows(ImagingException.class, () -> new PngChunkIccp(data.length, chunkType, 0, data));
+    }
+
+    @Test
+    void testRealProfile() throws ImagingException, IOException {
+        final byte[] profile = ICC_Profile.getInstance(ColorSpace.CS_sRGB).getData();
+        final byte[] data = chunkData(profile);
+        final PngChunkIccp chunk = new PngChunkIccp(data.length, chunkType, 0, data);
+        assertArrayEquals(profile, chunk.getUncompressedProfile());
+        assertEquals(ColorSpace.TYPE_RGB, ICC_Profile.getInstance(chunk.getUncompressedProfile()).getColorSpaceType());
     }
 }
