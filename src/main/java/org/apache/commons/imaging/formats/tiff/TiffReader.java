@@ -25,7 +25,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import org.apache.commons.imaging.FormatCompliance;
 import org.apache.commons.imaging.ImagingException;
@@ -156,6 +158,12 @@ public class TiffReader extends BinaryFileParser {
          */
         boolean setTiffHeader(TiffHeader tiffHeader);
     }
+
+    /**
+     * Maximum nesting depth of sub-directories (EXIF, GPS, interoperability); the specifications only nest the interoperability directory in the EXIF
+     * directory.
+     */
+    private static final int MAX_SUB_DIRECTORY_DEPTH = 8;
 
     private final boolean strict;
     private boolean bigTiff;
@@ -331,21 +339,45 @@ public class TiffReader extends BinaryFileParser {
         final long offset = tiffHeader.offsetToFirstIFD;
         final int dirType = TiffDirectoryConstants.DIRECTORY_TYPE_ROOT;
 
-        final List<Number> visited = new ArrayList<>();
-        readDirectory(byteSource, offset, dirType, formatCompliance, listener, visited);
+        final Set<Long> visited = new HashSet<>();
+        readDirectory(byteSource, offset, dirType, formatCompliance, listener, 0, visited);
     }
 
+    /**
+     * Reads a directory and, for a top-level directory ({@code depth == 0}), the chain of directories that follows it.
+     *
+     * @param depth the nesting depth: {@code 0} for a top-level directory, the depth of the parent directory plus one for a sub-directory.
+     * @return {@code false} if the directory at {@code directoryOffset} was already read.
+     * @throws ImagingException if sub-directories are nested deeper than {@value #MAX_SUB_DIRECTORY_DEPTH}.
+     */
     private boolean readDirectory(final ByteSource byteSource, final long directoryOffset, final int dirType, final FormatCompliance formatCompliance,
-            final Listener listener, final boolean ignoreNextDirectory, final List<Number> visited) throws ImagingException, IOException {
-
-        if (visited.contains(directoryOffset)) {
+            final Listener listener, final int depth, final Set<Long> visited) throws ImagingException, IOException {
+        if (depth > MAX_SUB_DIRECTORY_DEPTH) {
+            throw new ImagingException("TIFF sub-directories are nested deeper than " + MAX_SUB_DIRECTORY_DEPTH);
+        }
+        if (!visited.add(directoryOffset)) {
             return false;
         }
-        visited.add(directoryOffset);
+        long nextDirectoryOffset = readSingleDirectory(byteSource, directoryOffset, dirType, formatCompliance, listener, depth, visited);
+        // Follow the chain of directories in a loop, since a recursive call per directory can overflow the stack.
+        int nextDirType = dirType;
+        while (depth == 0 && nextDirectoryOffset > 0 && visited.add(nextDirectoryOffset)) {
+            nextDirectoryOffset = readSingleDirectory(byteSource, nextDirectoryOffset, ++nextDirType, formatCompliance, listener, depth, visited);
+        }
+        return true;
+    }
 
+    /**
+     * Reads a single directory and its sub-directories.
+     *
+     * @param depth the nesting depth of the directory.
+     * @return the offset of the next directory, or {@code 0} if no further directory must be read.
+     */
+    private long readSingleDirectory(final ByteSource byteSource, final long directoryOffset, final int dirType, final FormatCompliance formatCompliance,
+            final Listener listener, final int depth, final Set<Long> visited) throws ImagingException, IOException {
         try (InputStream is = byteSource.getInputStream()) {
             if (directoryOffset >= byteSource.size()) {
-                return true;
+                return 0;
             }
 
             BinaryFunctions.skipBytes(is, directoryOffset);
@@ -363,7 +395,7 @@ public class TiffReader extends BinaryFileParser {
                 if (strict) {
                     throw e;
                 }
-                return true;
+                return 0;
             }
 
             for (int i = 0; i < entryCount; i++) {
@@ -420,7 +452,7 @@ public class TiffReader extends BinaryFileParser {
                 fields.add(field);
 
                 if (!listener.addField(field)) {
-                    return true;
+                    return 0;
                 }
             }
 
@@ -440,7 +472,7 @@ public class TiffReader extends BinaryFileParser {
             }
 
             if (!listener.addDirectory(directory)) {
-                return true;
+                return 0;
             }
 
             if (listener.readOffsetDirectories()) {
@@ -458,7 +490,7 @@ public class TiffReader extends BinaryFileParser {
                         try {
                             subDirectoryOffset = directory.getFieldValue(offsetField);
                             subDirectoryType = directoryTypes[i];
-                            subDirectoryRead = readDirectory(byteSource, subDirectoryOffset, subDirectoryType, formatCompliance, listener, true, visited);
+                            subDirectoryRead = readDirectory(byteSource, subDirectoryOffset, subDirectoryType, formatCompliance, listener, depth + 1, visited);
 
                         } catch (final ImagingException imageReadException) {
                             if (strict) {
@@ -472,19 +504,8 @@ public class TiffReader extends BinaryFileParser {
                 }
             }
 
-            if (!ignoreNextDirectory && directory.getNextDirectoryOffset() > 0) {
-                // Debug.debug("next dir", directory.nextDirectoryOffset );
-                readDirectory(byteSource, directory.getNextDirectoryOffset(), dirType + 1, formatCompliance, listener, visited);
-            }
-
-            return true;
+            return directory.getNextDirectoryOffset();
         }
-    }
-
-    private boolean readDirectory(final ByteSource byteSource, final long offset, final int dirType, final FormatCompliance formatCompliance,
-            final Listener listener, final List<Number> visited) throws ImagingException, IOException {
-        final boolean ignoreNextDirectory = false;
-        return readDirectory(byteSource, offset, dirType, formatCompliance, listener, ignoreNextDirectory, visited);
     }
 
     /**
