@@ -796,7 +796,7 @@ public class GifImageParser extends AbstractImageParser<GifImagingParameters> im
             final byte[] bytes = block.appendSubBlocks();
             final InputStream bais = new ByteArrayInputStream(bytes);
 
-            final int size = imageWidth * imageHeight;
+            final int size = Allocator.check((long) imageWidth * imageHeight, Byte.BYTES);
             final MyLzwDecompressor myLzwDecompressor = new MyLzwDecompressor(lzwMinimumCodeSize, ByteOrder.LITTLE_ENDIAN, false);
             imageData = myLzwDecompressor.decompress(bais, size);
         } else {

@@ -19,6 +19,7 @@ package org.apache.commons.imaging.formats.xpm;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.PrintWriter;
@@ -26,10 +27,40 @@ import java.io.StringWriter;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
 
+import org.apache.commons.imaging.bytesource.ByteSource;
+import org.apache.commons.imaging.common.AllocationRequestException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 public class XpmParserTest {
+
+    private static final String PIXEL_CHARS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+
+    /**
+     * Builds the header and palette of a 65535 x 65535 XPM image with the given number of colors and 3 characters per pixel, without pixel data.
+     */
+    private static byte[] hugeXpm(final int numColors) {
+        final StringBuilder xpm = new StringBuilder("/* XPM */\nstatic char *image[] = {\n\"65535 65535 ").append(numColors).append(" 3\",\n");
+        final int base = PIXEL_CHARS.length();
+        for (int i = 0; i < numColors; i++) {
+            xpm.append('"').append(PIXEL_CHARS.charAt(i / (base * base))).append(PIXEL_CHARS.charAt(i / base % base)).append(PIXEL_CHARS.charAt(i % base))
+                    .append(" c #000000\",\n");
+        }
+        return xpm.append("};\n").toString().getBytes(StandardCharsets.US_ASCII);
+    }
+
+    /**
+     * Tests that the 65535 x 65535 raster, whose size overflows int, is rejected by the allocation check for 8-bit, 16-bit and 32-bit images.
+     */
+    @ParameterizedTest
+    @ValueSource(ints = { 1, 257, 65_537 })
+    void testImageSizeExceedsAllocationLimit(final int numColors) {
+        final byte[] xpm = hugeXpm(numColors);
+        assertThrows(AllocationRequestException.class, () -> new XpmImageParser().getBufferedImage(ByteSource.array(xpm), new XpmImagingParameters()));
+    }
 
     @Test
     public void testPaletteEntry() throws Exception {

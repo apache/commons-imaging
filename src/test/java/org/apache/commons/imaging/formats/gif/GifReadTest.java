@@ -26,6 +26,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -33,6 +36,7 @@ import org.apache.commons.imaging.ImageInfo;
 import org.apache.commons.imaging.Imaging;
 import org.apache.commons.imaging.ImagingException;
 import org.apache.commons.imaging.bytesource.ByteSource;
+import org.apache.commons.imaging.common.AllocationRequestException;
 import org.apache.commons.imaging.common.ImageMetadata;
 import org.apache.commons.imaging.test.TestResources;
 import org.junit.jupiter.api.Test;
@@ -106,6 +110,21 @@ class GifReadTest extends AbstractGifTest {
             final GifImageMetadataItem metadataItem = new GifImageMetadataItem(0, 0, 0, disposalMethod);
             assertEquals(disposalMethod, metadataItem.getDisposalMethod());
         }
+    }
+
+    /**
+     * Tests that the size of a 65535 x 65535 frame, which overflows int, is rejected by the allocation check.
+     */
+    @Test
+    void testFrameSizeExceedsAllocationLimit() {
+        final ByteBuffer gif = ByteBuffer.allocate(28).order(ByteOrder.LITTLE_ENDIAN);
+        // Header and logical screen descriptor, without global color table
+        gif.put("GIF89a".getBytes(StandardCharsets.US_ASCII)).putShort((short) 0xFFFF).putShort((short) 0xFFFF).put((byte) 0).put((byte) 0).put((byte) 0);
+        // Image descriptor: position (0, 0), size 65535 x 65535, no local color table
+        gif.put((byte) 0x2C).putShort((short) 0).putShort((short) 0).putShort((short) 0xFFFF).putShort((short) 0xFFFF).put((byte) 0);
+        // LZW minimum code size, one data sub-block, block terminator and trailer
+        gif.put((byte) 2).put((byte) 1).put((byte) 0x44).put((byte) 0).put((byte) 0x3B);
+        assertThrows(AllocationRequestException.class, () -> Imaging.getBufferedImage(gif.array()));
     }
 
     @ParameterizedTest
