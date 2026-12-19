@@ -204,7 +204,12 @@ public class TiffReader extends BinaryFileParser {
 
         for (int i = 0; i < elements.size(); i++) {
             final TiffDirectory.ImageDataElement element = elements.get(i);
-            final byte[] bytes = byteSource.getByteArray(element.offset, element.length);
+            final byte[] bytes;
+            try {
+                bytes = byteSource.getByteArray(element.offset, element.length);
+            } catch (final IllegalArgumentException e) {
+                throw new ImagingException("TIFF: image data is outside the file", e);
+            }
             data[i] = new AbstractTiffImageData.Data(element.offset, element.length, bytes);
         }
 
