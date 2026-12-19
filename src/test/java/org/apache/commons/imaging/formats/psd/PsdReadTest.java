@@ -18,9 +18,12 @@ package org.apache.commons.imaging.formats.psd;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.util.List;
 
 import org.apache.commons.imaging.ImageInfo;
@@ -51,6 +54,22 @@ class PsdReadTest extends AbstractPsdTest {
             final BufferedImage image = Imaging.getBufferedImage(imageFile);
             assertNotNull(image);
         }
+    }
+
+    /**
+     * Tests that uncompressed image data shorter than the header declares is rejected.
+     */
+    @Test
+    void testTruncatedUncompressedImageData() {
+        final ByteBuffer psd = ByteBuffer.allocate(41);
+        // Header: signature, version, reserved, channels, rows, columns, depth, mode (RGB)
+        psd.put(new byte[] { '8', 'B', 'P', 'S' }).putShort((short) 1).put(new byte[6]);
+        psd.putShort((short) 3).putInt(1000).putInt(1000).putShort((short) 8).putShort((short) 3);
+        // Empty color mode data, image resources, and layer and mask sections
+        psd.putInt(0).putInt(0).putInt(0);
+        // Image data: raw compression, then a single byte instead of 3 * 1000 * 1000
+        psd.putShort((short) 0).put((byte) 0);
+        assertThrows(IOException.class, () -> Imaging.getBufferedImage(psd.array()));
     }
 
 }
