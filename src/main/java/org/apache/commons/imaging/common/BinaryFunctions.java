@@ -394,6 +394,9 @@ public final class BinaryFunctions {
      * @throws IOException Thrown if an I/O error occurs.
      */
     public static byte[] readBytes(final String name, final InputStream in, final int length, final String exception) throws IOException {
+        if (length < 0) {
+            throw new IOException(exception + ", name: " + name + ", invalid length: " + length);
+        }
         try {
             return in == null ? ArrayUtils.EMPTY_BYTE_ARRAY : IOUtils.toByteArray(in, Allocator.check(length));
         } catch (final IOException e) {
