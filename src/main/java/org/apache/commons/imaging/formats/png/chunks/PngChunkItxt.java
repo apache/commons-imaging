@@ -16,17 +16,13 @@
  */
 package org.apache.commons.imaging.formats.png.chunks;
 
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.util.zip.InflaterInputStream;
 
 import org.apache.commons.imaging.ImagingException;
-import org.apache.commons.imaging.common.Allocator;
 import org.apache.commons.imaging.common.BinaryFunctions;
 import org.apache.commons.imaging.formats.png.AbstractPngText;
 import org.apache.commons.imaging.formats.png.PngConstants;
-import org.apache.commons.io.IOUtils;
 
 /**
  * PNG iTXt chunk with international textual data.
@@ -85,13 +81,7 @@ public final class PngChunkItxt extends AbstractPngTextChunk {
         index = terminator + 1;
 
         if (compressed) {
-            final int compressedTextLength = bytes.length - index;
-
-            final byte[] compressedText = Allocator.byteArray(compressedTextLength);
-            System.arraycopy(bytes, index, compressedText, 0, compressedTextLength);
-
-            text = new String(IOUtils.toByteArray(new InflaterInputStream(new ByteArrayInputStream(compressedText))), StandardCharsets.UTF_8);
-
+            text = inflateText(bytes, index, StandardCharsets.UTF_8);
         } else {
             text = new String(bytes, index, bytes.length - index, StandardCharsets.UTF_8);
         }

@@ -16,12 +16,60 @@
  */
 package org.apache.commons.imaging.formats.png.chunks;
 
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.Charset;
+import java.util.zip.InflaterInputStream;
+
+import org.apache.commons.imaging.common.AllocationRequestException;
+import org.apache.commons.imaging.common.Allocator;
 import org.apache.commons.imaging.formats.png.AbstractPngText;
+import org.apache.commons.io.IOUtils;
+import org.apache.commons.io.input.BoundedInputStream;
 
 /**
  * Abstract class for PNG text chunks.
  */
 public abstract class AbstractPngTextChunk extends PngChunk {
+
+    /**
+     * Inflates compressed text, up to the {@link Allocator} limit.
+     *
+     * @param bytes   the chunk data.
+     * @param offset  the offset of the compressed text in the chunk data.
+     * @param charset the charset of the text.
+     * @return the inflated text.
+     * @throws AllocationRequestException if the inflated text is larger than the {@link Allocator} limit.
+     * @throws IOException                if the text cannot be inflated.
+     */
+    static String inflateText(final byte[] bytes, final int offset, final Charset charset) throws IOException {
+        return inflateText(bytes, offset, charset, Allocator.getLimit());
+    }
+
+    /**
+     * Inflates compressed text, up to the given limit.
+     *
+     * @param bytes   the chunk data.
+     * @param offset  the offset of the compressed text in the chunk data.
+     * @param charset the charset of the text.
+     * @param limit   the maximum size of the inflated text, in bytes.
+     * @return the inflated text.
+     * @throws AllocationRequestException if the inflated text is larger than {@code limit}.
+     * @throws IOException                if the text cannot be inflated.
+     */
+    static String inflateText(final byte[] bytes, final int offset, final Charset charset, final int limit) throws IOException {
+        try (InputStream in = BoundedInputStream.builder()
+                .setInputStream(new InflaterInputStream(new ByteArrayInputStream(bytes, offset, bytes.length - offset)))
+                // Reading one byte past the limit means that the text is too large.
+                .setMaxCount(limit + 1L)
+                .setOnMaxCount((max, count) -> {
+                    throw new AllocationRequestException(limit, count, null);
+                })
+                .get()) {
+            return IOUtils.toString(in, charset);
+        }
+    }
 
     /**
      * Constructs a new PNG text chunk.

@@ -16,17 +16,13 @@
  */
 package org.apache.commons.imaging.formats.png.chunks;
 
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.util.zip.InflaterInputStream;
 
 import org.apache.commons.imaging.ImagingException;
-import org.apache.commons.imaging.common.Allocator;
 import org.apache.commons.imaging.common.BinaryFunctions;
 import org.apache.commons.imaging.formats.png.AbstractPngText;
 import org.apache.commons.imaging.formats.png.PngConstants;
-import org.apache.commons.io.IOUtils;
 
 /**
  * PNG zTXt chunk with compressed textual data.
@@ -58,11 +54,7 @@ public final class PngChunkZtxt extends AbstractPngTextChunk {
             throw new ImagingException("PNG zTXt chunk has unexpected compression method: " + compressionMethod);
         }
 
-        final int compressedTextLength = bytes.length - index;
-        final byte[] compressedText = Allocator.byteArray(compressedTextLength);
-        System.arraycopy(bytes, index, compressedText, 0, compressedTextLength);
-
-        text = new String(IOUtils.toByteArray(new InflaterInputStream(new ByteArrayInputStream(compressedText))), StandardCharsets.ISO_8859_1);
+        text = inflateText(bytes, index, StandardCharsets.ISO_8859_1);
     }
 
     @Override
