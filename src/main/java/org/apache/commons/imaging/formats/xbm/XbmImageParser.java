@@ -87,17 +87,21 @@ public class XbmImageParser extends AbstractImageParser<XbmImagingParameters> {
 
     private static final String DEFAULT_EXTENSION = ImageFormats.XBM.getDefaultExtension();
 
-    private static int parseCIntegerLiteral(final String value) {
-        if (value.startsWith("0")) {
-            if (value.length() >= 2) {
-                if (value.charAt(1) == 'x' || value.charAt(1) == 'X') {
-                    return Integer.parseInt(value.substring(2), 16);
+    private static int parseCIntegerLiteral(final String value) throws ImagingException {
+        try {
+            if (value.startsWith("0")) {
+                if (value.length() >= 2) {
+                    if (value.charAt(1) == 'x' || value.charAt(1) == 'X') {
+                        return Integer.parseInt(value.substring(2), 16);
+                    }
+                    return Integer.parseInt(value.substring(1), 8);
                 }
-                return Integer.parseInt(value.substring(1), 8);
+                return 0;
             }
-            return 0;
+            return Integer.parseInt(value);
+        } catch (final NumberFormatException e) {
+            throw new ImagingException("Parsing XBM file failed, invalid integer literal '" + value + "'", e);
         }
-        return Integer.parseInt(value);
     }
 
     private static String randomName() {
@@ -217,6 +221,12 @@ public class XbmImageParser extends AbstractImageParser<XbmImagingParameters> {
             if (height == -1) {
                 throw new ImagingException("height not found");
             }
+            if (width <= 0) {
+                throw new ImagingException("XBM width must be positive: " + width);
+            }
+            if (height <= 0) {
+                throw new ImagingException("XBM height must be positive: " + height);
+            }
 
             final XbmParseResult xbmParseResult = new XbmParseResult();
             xbmParseResult.cParser = new BasicCParser(new ByteArrayInputStream(preprocessedFile.toByteArray()));
@@ -284,7 +294,11 @@ public class XbmImageParser extends AbstractImageParser<XbmImagingParameters> {
         }
 
         final int rowLength = (xbmHeader.width + 7) / 8;
-        final byte[] imageData = Allocator.byteArray(rowLength * xbmHeader.height);
+        final long imageLength = (long) rowLength * xbmHeader.height;
+        if (imageLength > Integer.MAX_VALUE) {
+            throw new ImagingException("XBM image too large: " + xbmHeader.width + "x" + xbmHeader.height);
+        }
+        final byte[] imageData = Allocator.byteArray((int) imageLength);
         int i = 0;
         for (int y = 0; y < xbmHeader.height; y++) {
             for (int x = 0; x < xbmHeader.width; x += inputWidth) {
