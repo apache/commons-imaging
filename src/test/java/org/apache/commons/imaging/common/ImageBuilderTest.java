@@ -64,6 +64,12 @@ class ImageBuilderTest {
      * Test of bad bounds in sub-image
      */
     @Test
+    void testConstructorRejectsIntOverflow() {
+        org.junit.jupiter.api.Assertions.assertThrows(RasterFormatException.class, () -> new ImageBuilder(65536, 65536, false));
+        org.junit.jupiter.api.Assertions.assertThrows(RasterFormatException.class, () -> new ImageBuilder(5, 754974779, false));
+    }
+
+    @Test
     void testBoundsCheck() {
 
         final ImageBuilder imageBuilder = new ImageBuilder(100, 100, false);
