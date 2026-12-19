@@ -19,6 +19,7 @@ package org.apache.commons.imaging.formats.tiff;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.awt.image.BufferedImage;
 import java.io.File;
@@ -26,6 +27,7 @@ import java.util.List;
 
 import org.apache.commons.imaging.FormatCompliance;
 import org.apache.commons.imaging.ImageInfo;
+import org.apache.commons.imaging.ImagingException;
 import org.apache.commons.imaging.Imaging;
 import org.apache.commons.imaging.bytesource.ByteSource;
 import org.apache.commons.imaging.common.ImageMetadata;
@@ -85,5 +87,12 @@ class TiffReadTest extends AbstractTiffTest {
             final TiffContents contents = tiffReader.readDirectories(byteSource, true, FormatCompliance.getDefault());
             assertNotNull(contents);
         }
+    }
+
+    @Test
+    public void testFirstIfdOffsetBeforeEndOfHeader() {
+        // Classic TIFF header whose offset to the first IFD (0) points inside the header.
+        final byte[] data = { 'I', 'I', 42, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+        assertThrows(ImagingException.class, () -> Imaging.getBufferedImage(data));
     }
 }
