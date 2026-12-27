@@ -16,13 +16,16 @@ package org.apache.commons.imaging.formats.xbm;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import org.apache.commons.imaging.ImageInfo;
 import org.apache.commons.imaging.Imaging;
+import org.apache.commons.imaging.ImagingException;
 import org.apache.commons.imaging.common.ImageMetadata;
 import org.apache.commons.imaging.internal.Debug;
 import org.junit.jupiter.api.Test;
@@ -49,4 +52,9 @@ class XbmReadTest extends AbstractXbmTest {
         }
     }
 
+    @Test
+    void testInvalidHexPixel() {
+        final String image = "#define a_width 8\n#define a_height 1\nstatic unsigned char a_bits[] = { 0xg };\n";
+        assertThrows(ImagingException.class, () -> new XbmImageParser().getBufferedImage(image.getBytes(StandardCharsets.US_ASCII), null));
+    }
 }

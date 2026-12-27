@@ -295,7 +295,12 @@ public class XbmImageParser extends AbstractImageParser<XbmImagingParameters> {
                 if (token.length() > hexWidth) {
                     throw new ImagingException("Parsing XBM file failed, hex value too long");
                 }
-                final int value = Integer.parseInt(token.substring(2), 16);
+                final int value;
+                try {
+                    value = Integer.parseInt(token.substring(2), 16);
+                } catch (final NumberFormatException e) {
+                    throw new ImagingException("Parsing XBM file failed, invalid hex value", e);
+                }
                 final int flipped = Integer.reverse(value) >>> 32 - inputWidth;
                 if (inputWidth == 16) {
                     imageData[i++] = (byte) (flipped >>> 8);

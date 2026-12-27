@@ -16,13 +16,16 @@ package org.apache.commons.imaging.formats.xpm;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import org.apache.commons.imaging.ImageInfo;
 import org.apache.commons.imaging.Imaging;
+import org.apache.commons.imaging.ImagingException;
 import org.apache.commons.imaging.common.ImageMetadata;
 import org.apache.commons.imaging.internal.Debug;
 import org.junit.jupiter.api.Test;
@@ -49,4 +52,9 @@ class XpmReadTest extends AbstractXpmTest {
         }
     }
 
+    @Test
+    void testInvalidPaletteColor() {
+        final String image = "/* XPM */\nstatic char *a[] = { \"1 1 1 1\", \"a c #GGG\", \"a\" };\n";
+        assertThrows(ImagingException.class, () -> new XpmImageParser().getBufferedImage(image.getBytes(StandardCharsets.US_ASCII), null));
+    }
 }

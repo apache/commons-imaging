@@ -417,7 +417,11 @@ public class XpmImageParser extends AbstractImageParser<XpmImagingParameters> {
             throw new ImagingException("Parsing XPM file failed, file too short");
         }
         final XpmHeader xpmHeader = parseXpmValuesSection(row.toString());
-        parsePaletteEntries(xpmHeader, cParser);
+        try {
+            parsePaletteEntries(xpmHeader, cParser);
+        } catch (final NumberFormatException e) {
+            throw new ImagingException("Parsing XPM file failed, invalid palette color", e);
+        }
         return xpmHeader;
     }
 
