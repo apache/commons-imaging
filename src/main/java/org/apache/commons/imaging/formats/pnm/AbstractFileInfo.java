@@ -97,8 +97,12 @@ abstract class AbstractFileInfo {
 
             for (int y = 0; y < height; y++) {
                 for (int x = 0; x < width; x++) {
-                    final int rgb = getRgb(wsr);
-
+                    final int rgb;
+                    try {
+                        rgb = getRgb(wsr);
+                    } catch (final NumberFormatException e) {
+                        throw new ImagingException("Invalid PNM sample at (" + x + ", " + y + ")", e);
+                    }
                     imageBuilder.setRgb(x, y, rgb);
                     // count++;
                 }

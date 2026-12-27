@@ -31,10 +31,18 @@ import org.apache.commons.imaging.ImageInfo;
 import org.apache.commons.imaging.Imaging;
 import org.apache.commons.imaging.ImagingException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class PnmImageParserTest {
 
     private static final Charset US_ASCII = StandardCharsets.US_ASCII;
+
+    @ParameterizedTest
+    @ValueSource(strings = { "P1\n1 1\nx\n", "P2\n1 1\n255\nabc\n", "P3\n1 1\n255\n0 0 x\n" })
+    void testInvalidPlainSample(final String image) {
+        assertThrows(ImagingException.class, () -> Imaging.getBufferedImage(image.getBytes(US_ASCII)));
+    }
 
     @Test
     void testGetImageInfo_happyCase() throws ImagingException, IOException {
